@@ -1,0 +1,17 @@
+name: Palomar mechanical preflight
+on:
+  push:
+    branches: [palomar-preflight]
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: PalomarRegistry/PalomarSubmission/.github/workflows/submission.yml@e54accd4d2753bddebc7a485cad6f6ca73ec6df5
+    with:
+      repository: mrbartosiak/common-prime-lean
+      commit: a54ac714426bd1a42fc77acc849879686b3df725
+      pipeline_commit: e54accd4d2753bddebc7a485cad6f6ca73ec6df5
+      request_id: preflight001
+      mode: full
+      execution_profile: palomar-standard-v1
+      options: '{"comparator_config_path":"comparator.json","authorization_relationship":"I am a responsible author or maintainer"}'
