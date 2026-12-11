@@ -1,0 +1,239 @@
+module
+
+public import Mathlib.Analysis.Fourier.AddCircle
+public import Mathlib.Data.Nat.Squarefree
+public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Real
+public import Mathlib.MeasureTheory.Function.L2Space
+public import Mathlib.Probability.Independence.InfinitePi
+public import Mathlib.Probability.Moments.Covariance
+
+/-!
+# Predicting the Gauss circle error at prime-scaled radii
+
+A single prime congruent to three modulo four scales every radius in a sample.
+The limiting readings use one independent uniform circle phase per squarefree
+radical greater than one. The model below underlies the prediction,
+empirical risk and joint distribution results.
+-/
+
+@[expose] public section
+noncomputable section
+namespace CommonPrime.Palomar
+open Real MeasureTheory ProbabilityTheory Filter Set Finset
+open scoped Topology
+
+/-- Integer lattice points on the circle of squared radius n, with signs and order. -/
+def Rep (n : ℕ) := {z : ℤ × ℤ // z.1 ^ 2 + z.2 ^ 2 = (n : ℤ)}
+
+/-- Number of signed, ordered representations of n by two squares. -/
+noncomputable def r₂ (n : ℕ) := Nat.card (Rep n)
+
+/-- Square times squarefree decomposition, with radical one exactly on squares. -/
+theorem exists_parts (m : ℕ) :
+    ∃ k c : ℕ, k^2*c = m ∧ Squarefree c ∧ (c = 1 ↔ IsSquare m) := by
+  by_cases hs : IsSquare m
+  · obtain ⟨k,hk⟩ := hs
+    exact ⟨k,1,by simpa [sq] using hk.symm, squarefree_one, by simp [hk, IsSquare.mul_self]⟩
+  · obtain ⟨k,c,h,hc⟩ := exists_sq_mul_squarefree m
+    refine ⟨k,c,h,hc, ?_⟩
+    constructor
+    · rintro rfl; exact ⟨k, by simpa [sq] using h.symm⟩
+    · exact fun h ↦ (hs h).elim
+
+/-- The nonnegative integer k in the decomposition m = k²c. -/
+def harmonic (m : ℕ) := (exists_parts m).choose
+
+/-- The squarefree factor c in that decomposition. -/
+def radical (m : ℕ) := (exists_parts m).choose_spec.choose
+
+/-- The chosen harmonic and radical satisfy the decomposition. -/
+theorem parts_spec (m : ℕ) : harmonic m ^ 2 * radical m = m ∧
+    Squarefree (radical m) ∧ (radical m = 1 ↔ IsSquare m) :=
+  (exists_parts m).choose_spec.choose_spec
+
+/-- Squarefree phase indices greater than one. -/
+abbrev Label := {c : ℕ // 1 < c ∧ Squarefree c}
+
+/-- One unit-circle coordinate for each squarefree phase index. -/
+abbrev Phases := Label → AddCircle (1 : ℝ)
+
+/-- Product of the normalized Haar measures on the phase circles. -/
+def phaseLaw : Measure Phases := Measure.infinitePi (fun _ : Label ↦ AddCircle.haarAddCircle)
+
+/-- The product Haar measure has mass one. -/
+instance : IsProbabilityMeasure phaseLaw := by unfold phaseLaw; infer_instance
+
+/-- The real Fourier wave with harmonic k and phase offset −3π/4. -/
+def wave (k : ℕ) (u : AddCircle (1 : ℝ)) : ℝ :=
+  (Complex.exp (-(3*π/4 : ℝ) * Complex.I) * fourier (k : ℤ) u).re
+
+/-- The radical as a phase index when it exceeds one. -/
+def label (m : ℕ) (h : 1 < radical m) : Label := ⟨radical m,h,(parts_spec m).2.1⟩
+
+/-- The wave at the chosen radical, zero for deterministic square frequencies. -/
+def centeredWave (m : ℕ) (u : Phases) : ℝ :=
+  if h : 1 < radical m then wave (harmonic m) (u (label m h)) else 0
+
+/-- The signed-representation coefficient r₂(n) n^(−3/4) / π. -/
+def weight (n : ℕ) : ℝ := (r₂ n : ℝ) * (n : ℝ)^(-(3/4 : ℝ)) / π
+
+/-- The prediction coefficient 2^(−3/4). -/
+def b : ℝ := (2 : ℝ)^(-(3/4 : ℝ))
+
+/-- Centered Fourier contribution from original squared norm n at scale a. -/
+def term (a n : ℕ) (u : Phases) : ℝ := weight n * centeredWave (a*n) u
+
+/-- Real square-integrable readings on the common phase space. -/
+abbrev ModelL2 := Lp ℝ 2 phaseLaw
+
+/-- The centered Fourier contribution as a continuous function of the phases. -/
+def termMap (a n : ℕ) : C(Phases,ℝ) :=
+  ⟨term a n, by
+    unfold term centeredWave
+    split_ifs
+    · unfold wave
+      fun_prop
+    · exact continuous_const.mul continuous_const⟩
+
+/-- The L² class of the continuous Fourier contribution. -/
+def mode (a n : ℕ) : ModelL2 := ContinuousMap.toLp 2 phaseLaw ℝ (termMap a n)
+
+/-- The centered reading, summed over positive original squared norms in L². -/
+def centered (a : ℕ) : ModelL2 := ∑' i : ℕ, mode a (i+1)
+
+/-- Deterministic contribution from square frequencies. -/
+def squareTerm (a n : ℕ) : ℝ :=
+  {m : ℕ | IsSquare (a*m)}.indicator weight n * Real.cos (-(3*π/4))
+
+/-- Sum of the deterministic contributions at scale a. -/
+def mean (a : ℕ) : ℝ := ∑' i : ℕ, squareTerm a (i+1)
+
+/-- The full limiting reading, equal to its mean plus the centered series. -/
+def W (a : ℕ) (u : Phases) : ℝ := mean a + centered a u
+
+/-- Predicted centered reading at scale one from the scale-two observation. -/
+def signal (u : Phases) : ℝ := b * centered 2 u
+
+/-- Difference between the centered reading and its prediction. -/
+def residual (u : Phases) : ℝ := centered 1 u - signal u
+
+/-- Centered scale two together with any fixed finite list of full even-scale readings. -/
+def observations {d : ℕ} (J : Fin d → ℕ) (u : Phases) : ℝ × (Fin d → ℝ) :=
+  (centered 2 u, fun i ↦ W (2*(J i+1)) u)
+
+/-- The sigma algebra generated by these observations. -/
+abbrev observed {d : ℕ} (J : Fin d → ℕ) := MeasurableSpace.comap (observations J) inferInstance
+
+variable {Ω : Type*}
+
+/-- Indicator of the event that the reading is at most the rational threshold q. -/
+def below (q : ℚ) (f : Ω → ℝ) : Ω → ℝ := (f ⁻¹' Iic (q : ℝ)).indicator (fun _ ↦ 1)
+
+/-- Primes through T congruent to three modulo four. -/
+def primes3 (T : ℕ) := (range (T+1)).filter (fun p ↦ p.Prime ∧ p%4 = 3)
+
+/-- Uniform empirical average over the residue-three primes through T. -/
+def primeAverage (T : ℕ) (f : ℕ → ℝ) : ℝ := (∑ p ∈ primes3 T, f p) / (primes3 T).card
+
+/-- Number of integer lattice points in the closed disk of squared radius Q. -/
+def closedCount (Q : ℕ) := Nat.card {z : ℤ × ℤ // z.1^2 + z.2^2 ≤ (Q : ℤ)}
+
+/-- Closed disk count minus area, divided by the square root of the radius p√a. -/
+def diskError (a p : ℕ) : ℝ :=
+  (closedCount (a*p^2) - π*(a*p^2)) / Real.sqrt (p*Real.sqrt a)
+
+/-- Prediction residual for an actual prime using the two model means and slope c. -/
+def affineError (c : ℝ) (p : ℕ) := diskError 1 p - mean 1 - c*(diskError 2 p - mean 2)
+
+/-- Prime divisors congruent to three modulo four that occur to odd order. -/
+def inertFactors (a : ℕ) := a.primeFactors.filter fun p ↦ p % 4 = 3 ∧ Odd (a.factorization p)
+
+/-- Product of the inert prime factors of odd order, with empty product one. -/
+def inertSignature (a : ℕ) := ∏ p ∈ inertFactors a, p
+
+/-- A finite endpoint with its closed flag, or an unbounded endpoint. -/
+abbrev FaceEndpoint := Option (ℝ × Bool)
+
+/-- Lower and upper faces of a possibly unbounded real interval. -/
+structure AxisInterval where
+  lower : FaceEndpoint
+  upper : FaceEndpoint
+
+/-- The upper half-line test with the indicated endpoint convention. -/
+def upperFace (b : FaceEndpoint) (x : ℝ) : Prop :=
+  match b with
+  | none => True
+  | some (t,closed) => if closed then x ≤ t else x < t
+
+/-- Negation of an endpoint, preserving whether the endpoint is included. -/
+def reflectFace (b : FaceEndpoint) : FaceEndpoint := b.map fun z ↦ (-z.1,z.2)
+
+/-- The real points satisfying both endpoint tests. -/
+def AxisInterval.carrier (I : AxisInterval) : Set ℝ :=
+  {x | upperFace (reflectFace I.lower) (-x) ∧ upperFace I.upper x}
+
+open scoped Asymptotics Classical
+
+/-- Theorem 1. The conditional mean equals the scale-two predictor. -/
+theorem model_conditional_mean {d : ℕ} (J : Fin d → ℕ) :
+    phaseLaw[⇑(centered 1) | observed J] =ᵐ[phaseLaw] signal := by
+  sorry
+
+/-- Theorem 1. Almost surely the conditional residual and its reflection have equal CDFs at every rational threshold. -/
+theorem model_conditional_symmetry {d : ℕ} (J : Fin d → ℕ) :
+    ∀ᵐ u ∂phaseLaw, ∀ q : ℚ, phaseLaw[below q residual | observed J] u =
+      phaseLaw[below q (-residual) | observed J] u := by
+  sorry
+
+/-- Theorem 1, excess loss. Every observation-measurable square-integrable predictor incurs its squared distance from the signal as excess loss. -/
+theorem model_prediction_loss {d : ℕ} (J : Fin d → ℕ) {g : Phases → ℝ}
+    (hg : Measurable[observed J] g) (hi : MemLp g 2 phaseLaw) :
+    ∫ u, (centered 1 u - g u)^2 ∂phaseLaw =
+      (∫ u, residual u^2 ∂phaseLaw) + ∫ u, (signal u - g u)^2 ∂phaseLaw := by
+  sorry
+
+/-- Theorem 1. The limiting fractional variance reduction lies strictly between the two displayed bounds. -/
+theorem variance_reduction_enclosure :
+    0.5129526 < (‖centered 1‖^2 - ∫ u, residual u^2 ∂phaseLaw) / ‖centered 1‖^2 ∧
+    (‖centered 1‖^2 - ∫ u, residual u^2 ∂phaseLaw) / ‖centered 1‖^2 < 0.5129530 := by
+  sorry
+
+/-- Corollary 2. The baseline and affine empirical losses both converge to their model values. -/
+theorem actual_prime_risks :
+    Tendsto (fun T ↦ primeAverage T (fun p ↦ (diskError 1 p - mean 1)^2)) atTop
+      (𝓝 (‖centered 1‖^2)) ∧
+    Tendsto (fun T ↦ primeAverage T (fun p ↦ affineError b p ^ 2)) atTop
+      (𝓝 (∫ u, residual u^2 ∂phaseLaw)) := by
+  sorry
+
+/-- Corollary 2. The empirical fractional gain converges and eventually lies in the same strict interval. -/
+theorem actual_prime_fractional_reduction :
+    let gain := fun T ↦
+      let v := primeAverage T (fun p ↦ (diskError 1 p - mean 1)^2)
+      (v - primeAverage T (fun p ↦ affineError b p ^ 2))/v
+    Tendsto gain atTop (𝓝 ((‖centered 1‖^2 - ∫ u, residual u^2 ∂phaseLaw) / ‖centered 1‖^2)) ∧
+      ∀ᶠ T in atTop, 0.5129526 < gain T ∧ gain T < 0.5129530 := by
+  sorry
+
+/-- Theorem 3. Subvectors grouped by distinct attained inert signatures are mutually independent. -/
+theorem independence {d : ℕ} (a : Fin d → ℕ) (ha : ∀ i, 0 < a i) (_ : Function.Injective a) :
+    iIndepFun (fun (s : Set.range (fun i ↦ inertSignature (a i))) (u : Phases)
+        (i : {i : Fin d // inertSignature (a i) = s.val}) ↦ W (a i.val) u) phaseLaw := by
+  sorry
+
+/-- Theorem 3. Two distinct coordinates with equal inert signatures have positive covariance. -/
+theorem positive_covariance {d : ℕ} (a : Fin d → ℕ) (ha : ∀ i, 0 < a i) (_ : Function.Injective a)
+    (i j : Fin d) (_ : i ≠ j) (hs : inertSignature (a i) = inertSignature (a j)) :
+    0 < covariance (W (a i)) (W (a j)) phaseLaw := by
+  sorry
+
+/-- Theorem 3. Uniform rectangle discrepancy for the joint readings at the same prime, with constants allowed to depend on the fixed scales. -/
+theorem rectangle_rate {d : ℕ} (a : Fin d → ℕ) (ha : ∀ i, 0 < a i) (_ : Function.Injective a) :
+    (fun T : ℝ ↦ ⨆ R : Fin d → AxisInterval,
+      |(((primes3 ⌊T⌋₊).filter (fun p ↦ (fun i ↦ diskError (a i) p) ∈
+          Set.pi Set.univ (fun i ↦ (R i).carrier))).card : ℝ) / (primes3 ⌊T⌋₊).card -
+        phaseLaw.real {u : Phases | (fun i ↦ W (a i) u) ∈ Set.pi Set.univ (fun i ↦ (R i).carrier)}|)
+      =O[atTop] (fun T : ℝ ↦ (Real.log (Real.log T)) ^ (-(1/8 : ℝ))) := by
+  sorry
+
+end CommonPrime.Palomar

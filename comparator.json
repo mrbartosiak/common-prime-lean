@@ -1,0 +1,21 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "CommonPrime.Palomar.model_conditional_mean",
+    "CommonPrime.Palomar.model_conditional_symmetry",
+    "CommonPrime.Palomar.model_prediction_loss",
+    "CommonPrime.Palomar.variance_reduction_enclosure",
+    "CommonPrime.Palomar.actual_prime_risks",
+    "CommonPrime.Palomar.actual_prime_fractional_reduction",
+    "CommonPrime.Palomar.independence",
+    "CommonPrime.Palomar.positive_covariance",
+    "CommonPrime.Palomar.rectangle_rate"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}

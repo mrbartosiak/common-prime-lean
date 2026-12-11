@@ -1,0 +1,84 @@
+version: "v0.4"
+project:
+  name: Predicting the Gauss circle error at prime-scaled radii
+  authors: [Marcin Bartosiak]
+  responsible_maintainers: [Marcin Bartosiak]
+  license: Apache-2.0
+  description: >-
+    Count lattice points in closed disks of radii p√a, using the same prime p
+    congruent to 3 modulo 4 for each positive integer scale a. In the limiting
+    law the centered reading at p√2 explains between 51.29526% and 51.29530%
+    of the variance at p. The optimal predictor and conditional symmetry of
+    its residual persist after any fixed finite list of additional even scales
+    is observed. On the primes the baseline and fixed affine prediction risks
+    converge to the corresponding model risks. For any fixed family of distinct
+    positive scales, different inert-signature groups are mutually independent,
+    equal-signature pairs have positive covariance, and the empirical joint law
+    approaches the limiting law uniformly on rectangles at order (log log T)^(-1/8).
+classification:
+  arxiv: [math.NT]
+  msc2020: ["11P21", "11N13"]
+sources:
+  - title: Predicting the Gauss circle error at prime-scaled radii
+    authors: [Marcin Bartosiak]
+    type: paper
+    relationship: formalizes
+    location: December 2026 manuscript, Theorem 1, Corollary 2 and Theorem 3
+    note: "Author-named TeX source SHA-256: 3440774c76e9c7b826fddf055ab0fd35df15ad444d98e6829848719880bfbfaa"
+  - title: Distribution of the error term for the number of lattice points inside a shifted circle
+    authors: [P. M. Bleher, Z. Cheng, F. J. Dyson, J. L. Lebowitz]
+    type: paper
+    relationship: background
+    location: Communications in Mathematical Physics 154 (1993), 433–469, Theorem 3.6
+    note: The continuous radius model organizes the limiting law by squarefree frequencies.
+  - title: On the distribution of the error terms in the divisor and circle problems
+    authors: [Y. Lamzouri]
+    type: paper
+    relationship: background
+    id: "doi:10.1093/imrn/rnaf006"
+    note: Theorem 1.5 gives a scalar discrepancy estimate under continuous sampling of the squared radius.
+  - title: Covariance of error terms related to the Dirichlet eigenvalue problem
+    authors: [N. Kimmel]
+    type: paper
+    relationship: background
+    id: "doi:10.1112/mtk.12126"
+    note: Theorem 1.2 relates common continuous dilation to matching frequencies of domains.
+  - title: Voronoi's formulae and the Gauss problem
+    authors: [D. A. Popov]
+    type: paper
+    relationship: background
+    id: "doi:10.4213/rm10162e"
+    note: Closed-disk Fourier recovery is an analytic input to the manuscript. The Lean development proves its disk estimates.
+related_formalizations: []
+status:
+  scope: Theorem 1, its excess-loss identity, Corollary 2, and all three assertions of Theorem 3.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: [propext, Classical.choice, Quot.sound]
+automation:
+  methods:
+    - method: agent
+      models: ["GPT-6 Astra", "GPT-6.2 Astra"]
+      framework: OpenAI Codex
+      tool_setup: Lean 4 and Mathlib, with Lake builds and axiom audits
+  notes: >-
+    Marcin Bartosiak posed the reconstruction problem and asked what covariance
+    implied for prediction. GPT-6 Astra developed the common-prime model and
+    joint law. GPT-6.2 Astra derived the predictor and gain, drafted the paper
+    and formalized its main results. Codex also prepared the Palomar declarations.
+fidelity:
+  divergences: >-
+    A finite list encodes the additional even-scale observations, with index j
+    representing scale 2(j+1). Conditional symmetry is equality of the two
+    conditional CDFs at every rational threshold on one event of probability one.
+    Optimality among square-integrable predictors concerns the limiting law.
+    The empirical claim concerns the two specified predictors. The rectangle
+    constant may depend on the fixed family. No extra analytic hypotheses are assumed.
+review:
+  status: agent-reviewed
+  reviewers: ["GPT-6.2 Astra"]
+  notes: >-
+    The manuscript underwent an agent referee pass. The project audit records 255 Lean
+    axiom reports and separately states the three joint-law conclusions. Independent
+    human mathematical review has not been documented.
+acknowledgements: Lean and the Mathlib community.
